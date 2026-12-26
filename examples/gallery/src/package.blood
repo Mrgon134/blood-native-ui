@@ -1,0 +1,7 @@
+Package {
+    name: "app"
+    deps: [
+        Dep { name: "native", source: .Path { path: "../../../native" } }
+        Dep { name: "ui", source: .Path { path: "../../../ui" } }
+    ]
+}

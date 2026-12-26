@@ -1,0 +1,187 @@
+namespace ui
+
+// Design tokens for blood-native-ui. Every color comes in a light and a dark
+// value, picked with `v.env.dark`, so nothing here breaks when the phone
+// switches appearance. `docs/contrast.txt` lists the WCAG ratio of every
+// text and fill pair.
+
+@derive(Eq)
+pub struct Theme {
+    pub dark: bool
+    // Surfaces, from the page up to the controls that sit on a card.
+    pub bg: native.Color
+    pub surface: native.Color
+    pub sunken: native.Color
+    pub border: native.Color
+    pub border_strong: native.Color
+    // Text.
+    pub text: native.Color
+    pub text_secondary: native.Color
+    pub text_muted: native.Color
+    // Accent: `accent` is for text, icons and borders; `accent_solid` is the
+    // fill of solid controls, with `on_accent` on top.
+    pub accent: native.Color
+    pub accent_soft: native.Color
+    pub accent_solid: native.Color
+    pub on_accent: native.Color
+    // Status colors, each with a soft tint for badges and banners.
+    pub success: native.Color
+    pub success_soft: native.Color
+    pub warning: native.Color
+    pub warning_soft: native.Color
+    pub danger: native.Color
+    pub danger_soft: native.Color
+    pub danger_solid: native.Color
+    pub on_danger: native.Color
+    // Neutral badge.
+    pub neutral: native.Color
+    pub neutral_soft: native.Color
+    // Glass: translucent fills (alpha colors), a specular rim, a top sheen,
+    // a soft shadow, and the glow backdrop that glass sits on.
+    pub glass_bg: native.Color
+    pub glass_bg_strong: native.Color
+    pub glass_border: native.Color
+    pub glass_highlight: native.Color
+    pub glass_shadow: native.Color
+    pub glass_glow_from: native.Color
+    pub glass_glow_to: native.Color
+}
+
+@derive(Copy, Eq)
+pub enum Tone { Neutral, Accent, Success, Warning, Danger }
+
+@derive(Copy, Eq)
+pub enum Size { Small, Medium, Large }
+
+// Spacing scale, in points.
+pub const S1: f32 = 4.0
+pub const S2: f32 = 8.0
+pub const S3: f32 = 12.0
+pub const S4: f32 = 16.0
+pub const S5: f32 = 20.0
+pub const S6: f32 = 24.0
+pub const S8: f32 = 32.0
+
+// Corner radii.
+pub const R_SM: f32 = 8.0
+pub const R_MD: f32 = 12.0
+pub const R_LG: f32 = 16.0
+pub const R_XL: f32 = 20.0
+pub const R_PILL: f32 = 999.0
+
+// Type scale: size and line height.
+pub const DISPLAY: f32 = 34.0
+pub const TITLE: f32 = 22.0
+pub const HEADLINE: f32 = 17.0
+pub const BODY: f32 = 16.0
+pub const CALLOUT: f32 = 15.0
+pub const FOOTNOTE: f32 = 13.0
+pub const CAPTION: f32 = 12.0
+
+pub fn light() -> Theme {
+    Theme {
+        dark: false
+        bg: native.rgb(0xF6F5F3)
+        surface: native.rgb(0xFFFFFF)
+        sunken: native.rgb(0xECEBE8)
+        border: native.rgb(0xE4E2DE)
+        border_strong: native.rgb(0xD3D0CB)
+        text: native.rgb(0x1C1B1A)
+        text_secondary: native.rgb(0x5F5C58)
+        text_muted: native.rgb(0x67635E)
+        accent: native.rgb(0x4338CA)
+        accent_soft: native.rgb(0xE8E7F9)
+        accent_solid: native.rgb(0x4338CA)
+        on_accent: native.rgb(0xFFFFFF)
+        success: native.rgb(0x166534)
+        success_soft: native.rgb(0xE3EDE7)
+        warning: native.rgb(0x92400E)
+        warning_soft: native.rgb(0xF2E8E2)
+        danger: native.rgb(0xB91C1C)
+        danger_soft: native.rgb(0xF7E4E4)
+        danger_solid: native.rgb(0xB91C1C)
+        on_danger: native.rgb(0xFFFFFF)
+        neutral: native.rgb(0x44413D)
+        neutral_soft: native.rgb(0xECEBE8)
+        glass_bg: native.rgb(0xFFFFFF).fade(0.58)
+        glass_bg_strong: native.rgb(0xFFFFFF).fade(0.80)
+        glass_border: native.rgb(0xFFFFFF).fade(0.90)
+        glass_highlight: native.rgb(0xFFFFFF).fade(0.95)
+        glass_shadow: native.rgb(0x2A2566).fade(0.14)
+        glass_glow_from: native.rgb(0xCFCBFA)
+        glass_glow_to: native.rgb(0xF8D3E3)
+    }
+}
+
+pub fn dark() -> Theme {
+    Theme {
+        dark: true
+        bg: native.rgb(0x0E0E10)
+        surface: native.rgb(0x1A1A1D)
+        sunken: native.rgb(0x26262A)
+        border: native.rgb(0x2C2C31)
+        border_strong: native.rgb(0x3A3A40)
+        text: native.rgb(0xF2F1EF)
+        text_secondary: native.rgb(0xB4B1AC)
+        text_muted: native.rgb(0x9A9792)
+        accent: native.rgb(0xA5B4FC)
+        accent_soft: native.rgb(0x2B2C38)
+        accent_solid: native.rgb(0x4F46E5)
+        on_accent: native.rgb(0xFFFFFF)
+        success: native.rgb(0x4ADE80)
+        success_soft: native.rgb(0x203229)
+        warning: native.rgb(0xFBBF24)
+        warning_soft: native.rgb(0x352E1E)
+        danger: native.rgb(0xFCA5A5)
+        danger_soft: native.rgb(0x352B2D)
+        danger_solid: native.rgb(0xDC2626)
+        on_danger: native.rgb(0xFFFFFF)
+        neutral: native.rgb(0xD6D3CF)
+        neutral_soft: native.rgb(0x2A2A2F)
+        glass_bg: native.rgb(0x18181D).fade(0.58)
+        glass_bg_strong: native.rgb(0x1E1E24).fade(0.76)
+        glass_border: native.rgb(0xFFFFFF).fade(0.14)
+        glass_highlight: native.rgb(0xFFFFFF).fade(0.26)
+        glass_shadow: native.rgb(0x000000).fade(0.45)
+        glass_glow_from: native.rgb(0x34307A)
+        glass_glow_to: native.rgb(0x6B2F55)
+    }
+}
+
+// The theme for the current appearance of the phone.
+pub fn theme<Msg: std.Storable>(v: native.View<Msg>) -> Theme {
+    if v.env.dark { dark() } else { light() }
+}
+
+// The strong color of a tone: text, icons, borders.
+pub fn Theme.tone(t: Theme, tone: Tone) -> native.Color {
+    match tone {
+        .Neutral => t.neutral
+        .Accent => t.accent
+        .Success => t.success
+        .Warning => t.warning
+        .Danger => t.danger
+    }
+}
+
+// The soft tinted background of a tone.
+pub fn Theme.tone_soft(t: Theme, tone: Tone) -> native.Color {
+    match tone {
+        .Neutral => t.neutral_soft
+        .Accent => t.accent_soft
+        .Success => t.success_soft
+        .Warning => t.warning_soft
+        .Danger => t.danger_soft
+    }
+}
+
+// The solid fill of a tone, for filled controls and indicators.
+pub fn Theme.tone_solid(t: Theme, tone: Tone) -> native.Color {
+    match tone {
+        .Neutral => t.neutral
+        .Accent => t.accent_solid
+        .Success => t.success
+        .Warning => t.warning
+        .Danger => t.danger_solid
+    }
+}

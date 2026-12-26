@@ -1,0 +1,80 @@
+namespace ui
+
+// Data and lists: list_row, stat_card, avatar.
+
+// What a list row shows at its trailing edge.
+@derive(Eq)
+pub enum RowEnd { Nothing, Value(str), Chevron, ValueChevron(str), Badge(str, Tone) }
+
+// A row for grouped lists and settings: title, optional subtitle, and a
+// trailing value, chevron or badge. With `.Some(msg)` the row is tappable.
+pub fn list_row<Msg: std.Storable + std.Clone>(mut v: native.View<Msg>, key: str, t: Theme, title: str, subtitle: str, end: RowEnd, press: Option<Msg>) {
+    let tap = press is .Some(_)
+    v.row(key, native.Style { min_height: 48.0, padding_x: S4, padding_y: S3, gap: S3, background: t.surface, press_background: if tap { t.sunken } else { native.CLEAR } }) { v =>
+        match press {
+            .Some(msg) => v.on_press(msg.clone())
+            .None => {}
+        }
+        v.col("text", native.Style { flex: 1.0, gap: 2.0 }) { v =>
+            v.lines("title", title, 1, native.Style { font_size: BODY, line_height: 21.0, color: t.text })
+            if !subtitle.is_empty() {
+                v.lines("subtitle", subtitle, 2, native.Style { font_size: FOOTNOTE, line_height: 18.0, color: t.text_secondary })
+            }
+        }
+        match end {
+            .Nothing => {}
+            .Value(value) => v.lines("value", value, 1, native.Style { font_size: BODY, color: t.text_secondary, max_width: 160.0 })
+            .Chevron => chevron<Msg>(mut v, t)
+            .ValueChevron(value) => {
+                v.lines("value", value, 1, native.Style { font_size: BODY, color: t.text_secondary, max_width: 160.0 })
+                chevron<Msg>(mut v, t)
+            }
+            .Badge(label, tone) => badge<Msg>(mut v, "badge", t, label, tone)
+        }
+    }
+}
+
+priv fn chevron<Msg: std.Storable>(mut v: native.View<Msg>, t: Theme) {
+    v.text("chevron", "›", native.Style { font_size: 22.0, line_height: 24.0, color: t.text_muted })
+}
+
+// A compact KPI tile: a muted label, a big value and an optional delta badge.
+pub fn stat_card<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, label: str, value: str, delta: str, tone: Tone) {
+    v.col(key, native.Style { flex: 1.0, padding: S4, gap: S2, radius: R_LG, background: t.surface, border_width: 1.0, border_color: t.border }) { v =>
+        v.lines("label", label, 1, native.Style { font_size: FOOTNOTE, line_height: 18.0, weight: .Medium, color: t.text_secondary })
+        v.lines("value", value, 1, native.Style { font_size: 28.0, line_height: 34.0, weight: .Bold, tabular: true, color: t.text })
+        if !delta.is_empty() {
+            badge<Msg>(mut v, "delta", t, delta, tone)
+        }
+    }
+}
+
+// Up to two initials from a name: the first letters of the first two words.
+pub fn initials(name: str) -> str {
+    let out = ""
+    let count: u64 = 0
+    let fresh = true
+    for c in name.chars() {
+        if c == 32u32 || c == 9u32 || c == 10u32 {
+            fresh = true
+        } else {
+            if fresh && count < 2 {
+                let b = std.bytes.Bytes.new()
+                b.push_scalar(c)
+                out.push(b.into_str_lossy().upper())
+                count += 1
+            }
+            fresh = false
+        }
+    }
+    out
+}
+
+// A circle with the initials of a name. `size` is the diameter in points.
+pub fn avatar<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, name: str, size: f32, tone: Tone) {
+    let letters = initials(name)
+    let shown = if letters.is_empty() { "?" } else { letters.clone() }
+    v.row(key, native.Style { width: size, height: size, radius: size * 0.5, background: t.tone_soft(tone), align: .Center, justify: .Center }) { v =>
+        v.text("initials", shown, native.Style { font_size: size * 0.38, weight: .Semibold, color: t.tone(tone) })
+    }
+}

@@ -1,0 +1,123 @@
+namespace ui
+
+// Controls and inputs: button, segmented_control, stepper, chip, text_field.
+
+@derive(Copy, Eq)
+pub enum ButtonKind { Primary, Secondary, Ghost, Destructive }
+
+priv fn button_height(size: Size) -> f32 {
+    match size {
+        .Small => 36.0
+        .Medium => 46.0
+        .Large => 52.0
+    }
+}
+
+priv fn button_font(size: Size) -> f32 {
+    match size {
+        .Small => CALLOUT
+        .Medium => BODY
+        .Large => HEADLINE
+    }
+}
+
+// A button in four looks and three sizes. A disabled button is drawn faded
+// and sends nothing when tapped.
+pub fn button<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, label: str, move msg: Msg, kind: ButtonKind, size: Size, disabled: bool) {
+    let (bg, fg, border) = match kind {
+        .Primary => (t.accent_solid, t.on_accent, native.CLEAR)
+        .Secondary => (t.surface, t.text, t.border_strong)
+        .Ghost => (native.CLEAR, t.accent, native.CLEAR)
+        .Destructive => (t.danger_solid, t.on_danger, native.CLEAR)
+    }
+    let height = button_height(size)
+    let font = button_font(size)
+    let pad = if size is .Small { S3 } else { S5 }
+    if disabled {
+        v.row(key, native.Style { height, padding_x: pad, radius: R_MD, align: .Center, justify: .Center, background: t.sunken }) { v =>
+            v.lines("label", label, 1, native.Style { font_size: font, weight: .Semibold, color: t.text_muted })
+        }
+        return
+    }
+    let border_width = if border.argb != 0 { 1.0 } else { 0.0 }
+    v.button(key, label, move msg, native.Style { height, padding_x: pad, radius: R_MD, background: bg, color: fg, border_width, border_color: border, font_size: font, weight: .Semibold, press_scale: 0.97, press_opacity: 0.85 })
+}
+
+// One choice out of a few, shown as segments in a track. `send` turns the
+// tapped index into a message.
+pub fn segmented_control<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, labels: [str], selected: u64, send: |u64| -> Msg) {
+    v.row(key, native.Style { padding: 3.0, gap: 2.0, radius: 11.0, background: t.sunken }) { v =>
+        for i in 0..labels.len() {
+            let on = i == selected
+            let shadow = if on && !t.dark { native.rgb(0x1C1B1A).fade(0.10) } else { native.CLEAR }
+            v.col("$i", native.Style { flex: 1.0, height: 32.0, radius: R_SM, align: .Center, justify: .Center, background: if on { t.surface } else { native.CLEAR }, shadow_y: 1.0, shadow_blur: 2.0, shadow_color: shadow, press_opacity: 0.6 }) { v =>
+                v.on_press(send(i))
+                v.lines("label", labels[i], 1, native.Style { font_size: FOOTNOTE, weight: if on { .Semibold } else { .Medium }, color: if on { t.text } else { t.text_secondary } })
+            }
+        }
+    }
+}
+
+// Minus and plus around a value. A button at its limit is drawn faded and
+// sends nothing.
+pub fn stepper<Msg: std.Storable + std.Clone>(mut v: native.View<Msg>, key: str, t: Theme, value: i64, min: i64, max: i64, send: |i64| -> Msg) {
+    let can_dec = value > min
+    let can_inc = value < max
+    v.row(key, native.Style { align_self: .Start, height: 36.0, radius: 10.0, background: t.sunken, padding: 2.0 }) { v =>
+        if can_dec {
+            step_button<Msg>(mut v, "minus", t, "−", true, send(value - 1))
+        } else {
+            step_button<Msg>(mut v, "minus", t, "−", false, send(value))
+        }
+        v.text("value", "$value", native.Style { min_width: 40.0, font_size: CALLOUT, weight: .Semibold, color: t.text, text_align: .Center, tabular: true })
+        if can_inc {
+            step_button<Msg>(mut v, "plus", t, "+", true, send(value + 1))
+        } else {
+            step_button<Msg>(mut v, "plus", t, "+", false, send(value))
+        }
+    }
+}
+
+priv fn step_button<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, glyph: str, enabled: bool, move msg: Msg) {
+    if enabled {
+        v.button(key, glyph, move msg, native.Style { width: 40.0, height: 32.0, radius: R_SM, background: t.surface, color: t.text, font_size: 18.0, weight: .Medium, press_opacity: 0.6 })
+    } else {
+        v.row(key, native.Style { width: 40.0, height: 32.0, radius: R_SM, align: .Center, justify: .Center }) { v =>
+            v.text("label", glyph, native.Style { font_size: 18.0, weight: .Medium, color: t.text_muted, opacity: 0.6 })
+        }
+    }
+}
+
+// A selectable pill, for filters and tags.
+pub fn chip<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, label: str, selected: bool, move msg: Msg) {
+    let bg = if selected { t.accent_solid } else { t.surface }
+    let fg = if selected { t.on_accent } else { t.text }
+    let border = if selected { t.accent_solid } else { t.border_strong }
+    v.button(key, label, move msg, native.Style { height: 34.0, padding_x: 14.0, radius: R_PILL, background: bg, color: fg, border_width: 1.0, border_color: border, font_size: FOOTNOTE, weight: .Medium, press_scale: 0.97 })
+}
+
+// A labeled text field with helper text, or an error message in its place.
+// `send` turns the typed text into a message.
+pub struct FieldText {
+    pub label: str = ""
+    pub placeholder: str = ""
+    pub helper: str = ""
+    pub error: bool = false
+}
+
+pub fn text_field<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, value: str, f: FieldText, send: |move str| -> Msg) {
+    let label = f.label
+    let placeholder = f.placeholder
+    let helper = f.helper
+    let error = f.error
+    let edge = if error { t.danger } else { t.border_strong }
+    v.col(key, native.Style { gap: 6.0 }) { v =>
+        if !label.is_empty() {
+            v.text("label", label, native.Style { font_size: FOOTNOTE, line_height: 18.0, weight: .Medium, color: t.text_secondary })
+        }
+        v.field("input", value, native.Field { placeholder: placeholder.clone(), placeholder_color: t.text_muted, tint: t.accent, return_key: .Done }, native.Style { height: 46.0, padding_x: 14.0, radius: R_MD, background: t.surface, border_width: 1.0, border_color: edge, font_size: BODY, color: t.text }, send)
+        if !helper.is_empty() {
+            v.text("helper", helper, native.Style { font_size: CAPTION, line_height: 16.0, color: if error { t.danger } else { t.text_muted } })
+        }
+    }
+}

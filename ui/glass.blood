@@ -1,0 +1,64 @@
+namespace ui
+
+// Glass surfaces: glass_stage, glass_card, glass_pill, glass_bar.
+//
+// Blood Native has no backdrop blur view. Its `Style` does support colors
+// with alpha (`Color.fade`), linear gradients, hairline borders and soft
+// shadows, so these components build frosted glass from translucent fills,
+// a bright specular rim, a thin top sheen and a soft shadow. Put them on a
+// `glass_stage` (or any colored content) so the translucency shows.
+
+// A thin light line just inside the top edge, like light catching the rim.
+priv fn sheen<Msg: std.Storable>(mut v: native.View<Msg>, t: Theme, inset: f32) {
+    v.space("sheen", native.Style { position: .Absolute, top: 0.0, left: inset, right: inset, height: 1.0, radius: 1.0, background: t.glass_highlight })
+}
+
+// A rounded panel with a soft diagonal glow, made to sit behind glass so
+// its translucency is visible. The glow is a linear gradient: Blood Native
+// has no backdrop blur, and hard-edged color circles would show through.
+pub fn glass_stage<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, body: |mut native.View<Msg>| -> ()) {
+    v.col(key, native.Style { radius: 24.0, overflow: .Hidden, padding: S4, gap: S3, background: t.glass_glow_from, gradient_to: t.glass_glow_to, gradient_angle: 135.0 }) { v =>
+        body(mut v)
+    }
+}
+
+// An elevated translucent card with a specular hairline rim, a top sheen
+// and a soft shadow. Put anything inside `body`.
+pub fn glass_card<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, body: |mut native.View<Msg>| -> ()) {
+    v.col(key, native.Style { padding: S5, gap: S3, radius: R_XL, background: t.glass_bg, border_width: 1.0, border_color: t.glass_border, shadow_y: 10.0, shadow_blur: 24.0, shadow_color: t.glass_shadow }) { v =>
+        body(mut v)
+        sheen<Msg>(mut v, t, S6)
+    }
+}
+
+// A translucent pill button. When selected it turns to the stronger glass
+// with an accent rim and accent label.
+pub fn glass_pill<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, label: str, selected: bool, move msg: Msg) {
+    let bg = if selected { t.glass_bg_strong } else { t.glass_bg }
+    let fg = if selected { t.accent } else { t.text }
+    let border = if selected { t.accent } else { t.glass_border }
+    v.button(key, label, move msg, native.Style { height: 36.0, padding_x: S4, radius: R_PILL, background: bg, color: fg, border_width: 1.0, border_color: border, font_size: FOOTNOTE, weight: .Semibold, press_scale: 0.97, press_opacity: 0.85, shadow_y: 4.0, shadow_blur: 12.0, shadow_color: t.glass_shadow })
+}
+
+// A floating glass strip: a title, an optional detail line under it, and an
+// optional pill action at the trailing edge. Pass "" for no detail and
+// `.None` for no action.
+pub fn glass_bar<Msg: std.Storable + std.Clone>(mut v: native.View<Msg>, key: str, t: Theme, title: str, detail: str, action: Option<(str, Msg)>) {
+    v.row(key, native.Style { align: .Center, gap: S3, min_height: 60.0, padding_y: S2, padding_left: S5, padding_right: S2, radius: 30.0, background: t.glass_bg_strong, border_width: 1.0, border_color: t.glass_border, shadow_y: 8.0, shadow_blur: 20.0, shadow_color: t.glass_shadow }) { v =>
+        v.col("text", native.Style { flex: 1.0, gap: 1.0, padding_y: S1 }) { v =>
+            v.lines("title", title, 1, native.Style { font_size: CALLOUT, line_height: 20.0, weight: .Semibold, color: t.text })
+            if !detail.is_empty() {
+                v.lines("detail", detail, 1, native.Style { font_size: FOOTNOTE, line_height: 18.0, color: t.text_secondary })
+            }
+        }
+        match action {
+            .Some((label, msg)) => {
+                v.button("action", label, msg.clone(), native.Style { height: 44.0, padding_x: S5, radius: R_PILL, background: t.accent_solid, color: t.on_accent, font_size: CALLOUT, weight: .Semibold, press_scale: 0.97, press_opacity: 0.85 })
+            }
+            .None => {
+                v.space("end", native.Style { width: S3 })
+            }
+        }
+        sheen<Msg>(mut v, t, 30.0)
+    }
+}

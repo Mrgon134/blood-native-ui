@@ -1,0 +1,238 @@
+namespace app
+
+// Gallery: every blood-native-ui component, with light and dark themes.
+
+@derive(std.Json)
+pub struct State {
+    dark: Option<bool> = .None
+    taps: u64 = 0
+    segment: u64 = 0
+    guests: i64 = 2
+    filters: Vec<str> = ["Design"]
+    name: str = ""
+    email: str = ""
+    notice: bool = true
+    saved: bool = false
+    pinned: bool = false
+    followed: bool = false
+}
+
+@derive(Eq)
+pub enum Msg {
+    Theme(bool)
+    Tap
+    Segment(u64)
+    Guests(i64)
+    Filter(str)
+    Name(str)
+    Email(str)
+    DismissNotice
+    Save
+    Row(str)
+    Reset
+    Pin
+    Follow
+}
+
+const FILTERS: [str; 4] = ["Design", "Code", "Motion", "Audio"]
+const SEGMENTS: [str; 3] = ["Day", "Week", "Month"]
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Theme(dark) => { s.dark = .Some(dark) }
+        .Tap => {
+            s.taps += 1
+            cmds.haptic(.Light)
+        }
+        .Segment(i) => { s.segment = i }
+        .Guests(n) => { s.guests = n }
+        .Filter(name) => {
+            if s.filters.contains(name) {
+                s.filters.retain { f => f != name }
+            } else {
+                s.filters.push(move name)
+            }
+        }
+        .Name(text) => {
+            s.name = move text
+            s.saved = false
+        }
+        .Email(text) => {
+            s.email = move text
+            s.saved = false
+        }
+        .DismissNotice => { s.notice = false }
+        .Save => {
+            s.saved = true
+            cmds.haptic(.Success)
+        }
+        .Row(name) => cmds.log("open $name")
+        .Reset => { s = State { dark: s.dark } }
+        .Pin => {
+            s.pinned = !s.pinned
+            cmds.haptic(.Light)
+        }
+        .Follow => {
+            s.followed = !s.followed
+            cmds.haptic(.Light)
+        }
+    }
+}
+
+fn is_dark(s: State, v: native.View<Msg>) -> bool {
+    match s.dark {
+        .Some(dark) => dark
+        .None => v.env.dark
+    }
+}
+
+fn email_error(email: str) -> bool {
+    !email.is_empty() && !email.contains("@")
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let dark = is_dark(s, v)
+    let t = if dark { ui.dark() } else { ui.light() }
+    v.status_bar(if dark { .Light } else { .Dark })
+    v.scroll("page", native.Style { background: t.bg }) { v =>
+        v.col("content", native.Style { padding_x: ui.S4, padding_top: v.env.top + ui.S4, padding_bottom: v.env.bottom + ui.S8, gap: ui.S3 }) { v =>
+            header(s, mut v, t, dark)
+            stats(s, mut v, t)
+            if s.notice {
+                ui.banner<Msg>(mut v, "notice", t, .Accent, "Welcome to the gallery", "Every component here follows the light and dark tokens.", .Dismiss(.DismissNotice))
+            }
+            if s.saved {
+                ui.banner<Msg>(mut v, "saved", t, .Success, "Profile saved", "", .Nothing)
+            }
+            glass(s, mut v, t)
+            buttons(s, mut v, t)
+            controls(s, mut v, t)
+            fields(s, mut v, t)
+            settings(mut v, t)
+            ui.section_header<Msg>(mut v, "empty_title", t, "Empty state", "")
+            ui.card<Msg>(mut v, "empty_card", t) { v =>
+                ui.empty_state<Msg>(mut v, "empty", t, "○", "No results", "Try another filter or reset the gallery.", .Some(("Reset", .Reset)))
+            }
+        }
+    }
+}
+
+priv fn header(s: State, mut v: native.View<Msg>, t: ui.Theme, dark: bool) {
+    v.row("header", native.Style { justify: .Between, align: .Center, margin_bottom: ui.S2 }) { v =>
+        v.row("brand", native.Style { gap: ui.S3 }) { v =>
+            ui.avatar<Msg>(mut v, "avatar", t, "Blood Native", 44.0, .Accent)
+            v.col("titles", native.Style { gap: 2.0 }) { v =>
+                v.text("title", "Gallery", native.Style { font_size: 28.0, line_height: 34.0, weight: .Bold, color: t.text })
+                v.text("subtitle", "blood-native-ui", native.Style { font_size: ui.FOOTNOTE, color: t.text_secondary })
+            }
+        }
+        ui.segmented_control<Msg>(mut v, "theme", t, ["Light", "Dark"], if dark { 1 } else { 0 }) { i => .Theme(i == 1) }
+    }
+}
+
+priv fn stats(s: State, mut v: native.View<Msg>, t: ui.Theme) {
+    let progress = s.taps.to_f32() / 5.0
+    v.row("stats", native.Style { gap: ui.S3, align: .Stretch }) { v =>
+        ui.stat_card<Msg>(mut v, "taps", t, "Taps", "${s.taps}", "+${s.taps} today", .Success)
+        ui.stat_card<Msg>(mut v, "guests", t, "Guests", "${s.guests}", if s.guests >= 8 { "Full" } else { "Open" }, if s.guests >= 8 { .Warning } else { .Accent })
+    }
+    ui.card<Msg>(mut v, "goal", t) { v =>
+        v.row("top", native.Style { justify: .Between }) { v =>
+            v.text("label", "Tap goal", native.Style { font_size: ui.CALLOUT, weight: .Medium, color: t.text })
+            v.text("value", "${(ui.clamp01(progress) * 100.0).to_i64()}%", native.Style { font_size: ui.CALLOUT, weight: .Semibold, tabular: true, color: t.text_secondary })
+        }
+        ui.progress_bar<Msg>(mut v, "bar", t, progress, if progress >= 1.0 { .Success } else { .Accent })
+    }
+}
+
+priv fn glass(s: State, mut v: native.View<Msg>, t: ui.Theme) {
+    ui.section_header<Msg>(mut v, "glass_title", t, "Glass", "")
+    ui.glass_stage<Msg>(mut v, "glass", t) { v =>
+        ui.glass_card<Msg>(mut v, "card", t) { v =>
+            v.row("top", native.Style { justify: .Between, align: .Center, gap: ui.S2 }) { v =>
+                v.row("who", native.Style { gap: ui.S3, flex: 1.0 }) { v =>
+                    ui.avatar<Msg>(mut v, "avatar", t, "Ada Lovelace", 40.0, .Accent)
+                    v.col("names", native.Style { flex: 1.0, gap: 1.0 }) { v =>
+                        v.lines("title", "Morning focus", 1, native.Style { font_size: ui.HEADLINE, line_height: 22.0, weight: .Semibold, color: t.text })
+                        v.lines("subtitle", "Frosted glass over a soft glow", 1, native.Style { font_size: ui.FOOTNOTE, line_height: 18.0, color: t.text_secondary })
+                    }
+                }
+                ui.badge<Msg>(mut v, "badge", t, if s.pinned { "Pinned" } else { "Live" }, if s.pinned { .Accent } else { .Success })
+            }
+            v.row("pills", native.Style { gap: ui.S2, wrap: true, row_gap: ui.S2 }) { v =>
+                ui.glass_pill<Msg>(mut v, "pin", t, if s.pinned { "Pinned" } else { "Pin" }, s.pinned, .Pin)
+                ui.glass_pill<Msg>(mut v, "follow", t, if s.followed { "Following" } else { "Follow" }, s.followed, .Follow)
+            }
+        }
+        ui.glass_bar<Msg>(mut v, "bar", t, "Up next", "Design review · 14:00", .Some((if s.pinned { "Pinned" } else { "Pin" }, .Pin)))
+    }
+}
+
+priv fn buttons(s: State, mut v: native.View<Msg>, t: ui.Theme) {
+    ui.section_header<Msg>(mut v, "buttons_title", t, "Buttons", "")
+    ui.card<Msg>(mut v, "buttons", t) { v =>
+        ui.button<Msg>(mut v, "primary", t, "Primary · ${s.taps}", .Tap, .Primary, .Large, false)
+        v.row("pair", native.Style { gap: ui.S3 }) { v =>
+            v.col("a", native.Style { flex: 1.0 }) { v => ui.button<Msg>(mut v, "secondary", t, "Secondary", .Tap, .Secondary, .Medium, false) }
+            v.col("b", native.Style { flex: 1.0 }) { v => ui.button<Msg>(mut v, "ghost", t, "Ghost", .Tap, .Ghost, .Medium, false) }
+        }
+        v.row("pair2", native.Style { gap: ui.S3 }) { v =>
+            v.col("a", native.Style { flex: 1.0 }) { v => ui.button<Msg>(mut v, "destructive", t, "Delete", .Reset, .Destructive, .Medium, false) }
+            v.col("b", native.Style { flex: 1.0 }) { v => ui.button<Msg>(mut v, "disabled", t, "Disabled", .Tap, .Primary, .Medium, true) }
+        }
+        v.row("small", native.Style { gap: ui.S2 }) { v =>
+            ui.button<Msg>(mut v, "small", t, "Small", .Tap, .Primary, .Small, false)
+        }
+        v.row("badges", native.Style { gap: ui.S2, align: .Center, wrap: true, row_gap: ui.S2 }) { v =>
+            ui.badge<Msg>(mut v, "neutral", t, "Neutral", .Neutral)
+            ui.badge<Msg>(mut v, "accent", t, "New", .Accent)
+            ui.badge<Msg>(mut v, "success", t, "Paid", .Success)
+            ui.badge<Msg>(mut v, "warning", t, "Pending", .Warning)
+            ui.badge<Msg>(mut v, "danger", t, "Failed", .Danger)
+        }
+    }
+}
+
+priv fn controls(s: State, mut v: native.View<Msg>, t: ui.Theme) {
+    ui.section_header<Msg>(mut v, "controls_title", t, "Controls", "")
+    ui.card<Msg>(mut v, "controls", t) { v =>
+        ui.segmented_control<Msg>(mut v, "period", t, SEGMENTS, s.segment) { i => .Segment(i) }
+        v.row("guests", native.Style { justify: .Between }) { v =>
+            v.text("label", "Guests", native.Style { font_size: ui.BODY, color: t.text })
+            ui.stepper<Msg>(mut v, "stepper", t, s.guests, 1, 8) { n => .Guests(n) }
+        }
+        v.row("filters", native.Style { wrap: true, gap: ui.S2 }) { v =>
+            for f in FILTERS {
+                ui.chip<Msg>(mut v, f, t, f, s.filters.contains(f), .Filter(f.clone()))
+            }
+        }
+    }
+}
+
+priv fn fields(s: State, mut v: native.View<Msg>, t: ui.Theme) {
+    ui.section_header<Msg>(mut v, "fields_title", t, "Inputs", "")
+    ui.card<Msg>(mut v, "fields", t) { v =>
+        ui.text_field<Msg>(mut v, "name", t, s.name, ui.FieldText { label: "Name", placeholder: "Ada Lovelace", helper: "Shown on your profile." }) { move text => .Name(move text) }
+        let bad = email_error(s.email)
+        ui.text_field<Msg>(mut v, "email", t, s.email, ui.FieldText { label: "Email", placeholder: "ada@example.com", helper: if bad { "Enter a valid email address." } else { "" }, error: bad }) { move text => .Email(move text) }
+        ui.button<Msg>(mut v, "save", t, "Save profile", .Save, .Primary, .Medium, s.name.trim().is_empty() || bad)
+    }
+}
+
+priv fn settings(mut v: native.View<Msg>, t: ui.Theme) {
+    ui.section_header<Msg>(mut v, "settings_title", t, "Settings", "3 items")
+    ui.inset_group<Msg>(mut v, "settings", t) { v =>
+        ui.list_row<Msg>(mut v, "account", t, "Account", "Personal details", .ValueChevron("Ada"), .Some(.Row("account")))
+        ui.inset_divider<Msg>(mut v, "d1", t, ui.S4)
+        ui.list_row<Msg>(mut v, "plan", t, "Plan", "", .Badge("Pro", .Accent), .Some(.Row("plan")))
+        ui.inset_divider<Msg>(mut v, "d2", t, ui.S4)
+        ui.list_row<Msg>(mut v, "storage", t, "Storage", "", .Value("12.4 GB"), .None)
+    }
+    ui.divider<Msg>(mut v, "rule", t)
+    v.row("avatars", native.Style { gap: ui.S2, justify: .Center }) { v =>
+        ui.avatar<Msg>(mut v, "a1", t, "ada lovelace", 32.0, .Accent)
+        ui.avatar<Msg>(mut v, "a2", t, "Grace Hopper", 40.0, .Success)
+        ui.avatar<Msg>(mut v, "a3", t, "", 48.0, .Neutral)
+        ui.avatar<Msg>(mut v, "a4", t, "Alan Turing", 56.0, .Warning)
+    }
+}
