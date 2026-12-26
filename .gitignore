@@ -1,0 +1,16 @@
+# Blood
+.blood/
+
+# Blood Native's `native` package, copied by scripts/setup.sh
+/native/
+
+# Gallery app (Expo)
+node_modules/
+.expo/
+.blood-native/
+dist/
+/ios/
+/android/
+
+.DS_Store
+*.log

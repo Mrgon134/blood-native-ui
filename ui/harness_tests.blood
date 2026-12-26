@@ -1,0 +1,377 @@
+namespace ui
+
+// Headless tests for every component, in light and dark themes.
+
+pub struct State {
+    taps: u64 = 0
+    segment: u64 = 1
+    count: i64 = 1
+    chip: bool = false
+    text: str = ""
+    banner: bool = true
+    progress: f32 = 0.4
+    row: str = ""
+    pinned: bool = false
+    followed: bool = false
+}
+
+@derive(Eq)
+pub enum Msg {
+    Tap
+    Segment(u64)
+    Count(i64)
+    Chip
+    Text(str)
+    Dismiss
+    Action
+    Row(str)
+    Pin
+    Follow
+}
+
+pub fn on(mut s: State, move msg: Msg, mut cmds: native.Cmds<Msg>) {
+    match move msg {
+        .Tap => { s.taps += 1 }
+        .Segment(i) => { s.segment = i }
+        .Count(n) => { s.count = n }
+        .Chip => { s.chip = !s.chip }
+        .Text(text) => { s.text = move text }
+        .Dismiss => { s.banner = false }
+        .Action => { s.taps += 10 }
+        .Row(name) => { s.row = move name }
+        .Pin => { s.pinned = !s.pinned }
+        .Follow => { s.followed = !s.followed }
+    }
+}
+
+pub fn draw(s: State, mut v: native.View<Msg>) {
+    let t = theme<Msg>(v)
+    v.scroll("page", native.Style { background: t.bg, padding: S4, gap: S3 }) { v =>
+        card<Msg>(mut v, "card", t) { v =>
+            section_header<Msg>(mut v, "head", t, "Account", "2 items")
+            v.text("body", "Card body", native.Style { color: t.text })
+            divider<Msg>(mut v, "rule", t)
+        }
+        v.row("badges", native.Style { gap: S2 }) { v =>
+            badge<Msg>(mut v, "neutral", t, "Neutral", .Neutral)
+            badge<Msg>(mut v, "accent", t, "Accent", .Accent)
+            badge<Msg>(mut v, "success", t, "Success", .Success)
+            badge<Msg>(mut v, "warning", t, "Warning", .Warning)
+            badge<Msg>(mut v, "danger", t, "Danger", .Danger)
+            badge<Msg>(mut v, "empty", t, "", .Neutral)
+        }
+        if s.banner {
+            banner<Msg>(mut v, "dismissable", t, .Warning, "Storage almost full", "Free up space soon.", .Dismiss(.Dismiss))
+        }
+        banner<Msg>(mut v, "action", t, .Danger, "Payment failed", "", .Action("Retry", .Action))
+        banner<Msg>(mut v, "plain", t, .Success, "All good", "Nothing to do.", .Nothing)
+        progress_bar<Msg>(mut v, "progress", t, s.progress, .Accent)
+        v.row("buttons", native.Style { gap: S2, wrap: true }) { v =>
+            button<Msg>(mut v, "primary", t, "Primary", .Tap, .Primary, .Medium, false)
+            button<Msg>(mut v, "secondary", t, "Secondary", .Tap, .Secondary, .Small, false)
+            button<Msg>(mut v, "ghost", t, "Ghost", .Tap, .Ghost, .Large, false)
+            button<Msg>(mut v, "destructive", t, "Delete", .Tap, .Destructive, .Medium, false)
+            button<Msg>(mut v, "disabled", t, "Disabled", .Tap, .Primary, .Medium, true)
+        }
+        segmented_control<Msg>(mut v, "segments", t, ["One", "Two", "Three"], s.segment) { i => .Segment(i) }
+        stepper<Msg>(mut v, "stepper", t, s.count, 0, 3) { n => .Count(n) }
+        chip<Msg>(mut v, "chip", t, "Design", s.chip, .Chip)
+        text_field<Msg>(mut v, "field", t, s.text, FieldText { label: "Name", placeholder: "Your name", helper: "Helper" }) { move text => .Text(move text) }
+        text_field<Msg>(mut v, "bad", t, s.text, FieldText { helper: "Something is wrong", error: true }) { move text => .Text(move text) }
+        text_field<Msg>(mut v, "bare", t, "", FieldText {}) { move text => .Text(move text) }
+        inset_group<Msg>(mut v, "group", t) { v =>
+            list_row<Msg>(mut v, "plain", t, "Plain", "", .Nothing, .None)
+            inset_divider<Msg>(mut v, "d1", t, S4)
+            list_row<Msg>(mut v, "value", t, "Value", "Subtitle", .Value("42"), .None)
+            inset_divider<Msg>(mut v, "d2", t, S4)
+            list_row<Msg>(mut v, "chevron", t, "Chevron", "", .Chevron, .Some(.Row("chevron")))
+            inset_divider<Msg>(mut v, "d3", t, S4)
+            list_row<Msg>(mut v, "vc", t, "Both", "", .ValueChevron("On"), .Some(.Row("both")))
+            inset_divider<Msg>(mut v, "d4", t, S4)
+            list_row<Msg>(mut v, "badge", t, "Badge", "", .Badge("Pro", .Accent), .Some(.Row("badge")))
+        }
+        v.row("stats", native.Style { gap: S3 }) { v =>
+            stat_card<Msg>(mut v, "stat", t, "Revenue", "$12.4k", "+8.2%", .Success)
+            stat_card<Msg>(mut v, "stat_plain", t, "Users", "1,204", "", .Neutral)
+        }
+        v.row("avatars", native.Style { gap: S2 }) { v =>
+            avatar<Msg>(mut v, "two", t, "ada  lovelace king", 40.0, .Accent)
+            avatar<Msg>(mut v, "one", t, "grace", 32.0, .Success)
+            avatar<Msg>(mut v, "none", t, "   ", 48.0, .Neutral)
+            avatar<Msg>(mut v, "unicode", t, "émile zola", 56.0, .Danger)
+        }
+        empty_state<Msg>(mut v, "empty", t, "○", "Nothing here", "Add something.", .Some(("Add", .Action)))
+        empty_state<Msg>(mut v, "empty_plain", t, "○", "Nothing here", "", .None)
+        glass_stage<Msg>(mut v, "glass", t) { v =>
+            glass_card<Msg>(mut v, "card", t) { v =>
+                v.row("top", native.Style { justify: .Between, align: .Center, gap: S2 }) { v =>
+                    v.row("who", native.Style { gap: S3, flex: 1.0 }) { v =>
+                        avatar<Msg>(mut v, "avatar", t, "Ada Lovelace", 40.0, .Accent)
+                        v.col("names", native.Style { flex: 1.0, gap: 1.0 }) { v =>
+                            v.lines("title", "Morning focus", 1, native.Style { font_size: HEADLINE, line_height: 22.0, weight: .Semibold, color: t.text })
+                            v.lines("subtitle", "Frosted glass over a soft glow", 1, native.Style { font_size: FOOTNOTE, line_height: 18.0, color: t.text_secondary })
+                        }
+                    }
+                    badge<Msg>(mut v, "badge", t, if s.pinned { "Pinned" } else { "Live" }, if s.pinned { .Accent } else { .Success })
+                }
+                v.row("pills", native.Style { gap: S2, wrap: true, row_gap: S2 }) { v =>
+                    glass_pill<Msg>(mut v, "pin", t, if s.pinned { "Pinned" } else { "Pin" }, s.pinned, .Pin)
+                    glass_pill<Msg>(mut v, "follow", t, if s.followed { "Following" } else { "Follow" }, s.followed, .Follow)
+                }
+            }
+            glass_bar<Msg>(mut v, "bar", t, "Up next", "Design review · 14:00", .Some((if s.pinned { "Pinned" } else { "Pin" }, .Pin)))
+            glass_bar<Msg>(mut v, "bar_plain", t, "Plain bar", "", .None)
+        }
+    }
+}
+
+fn in_light() -> native.Test<State, Msg> { native.Test.open<State, Msg>(State {}, draw, on) }
+fn in_dark() -> native.Test<State, Msg> { native.Test.open_in<State, Msg>(State {}, native.Env { dark: true }, draw, on) }
+
+fn argb(hex: u32) -> str { "#${0xFF00_0000 | hex}" }
+
+test "surfaces render titles, trailing notes and bodies" {
+    let t = in_light()
+    assert t.text("page/card/head/title") == "ACCOUNT"
+    assert t.text("page/card/head/trailing") == "2 items"
+    assert t.text("page/card/body") == "Card body"
+    assert t.has("page/card/rule")
+    assert t.prop("page/card", "backgroundColor") == argb(0xFFFFFF)
+    assert t.prop("page", "backgroundColor") == argb(0xF6F5F3)
+}
+
+test "dark theme swaps surfaces and text" {
+    let t = in_dark()
+    assert t.prop("page", "backgroundColor") == argb(0x0E0E10)
+    assert t.prop("page/card", "backgroundColor") == argb(0x1A1A1D)
+    assert t.prop("page/card/body", "color") == argb(0xF2F1EF)
+    let l = in_light()
+    assert l.prop("page/card/body", "color") == argb(0x1C1B1A)
+}
+
+test "badges use each tone's soft background and strong text" {
+    let t = in_light()
+    assert t.text("page/badges/success/label") == "Success"
+    assert t.prop("page/badges/success", "backgroundColor") == argb(0xE3EDE7)
+    assert t.prop("page/badges/success/label", "color") == argb(0x166534)
+    assert t.prop("page/badges/danger", "backgroundColor") == argb(0xF7E4E4)
+    assert t.prop("page/badges/warning/label", "color") == argb(0x92400E)
+    assert t.prop("page/badges/accent", "backgroundColor") == argb(0xE8E7F9)
+    assert t.prop("page/badges/neutral", "backgroundColor") == argb(0xECEBE8)
+    assert t.text("page/badges/empty/label") == ""
+    let d = in_dark()
+    assert d.prop("page/badges/success", "backgroundColor") == argb(0x203229)
+    assert d.prop("page/badges/success/label", "color") == argb(0x4ADE80)
+    assert d.prop("page/badges/danger/label", "color") == argb(0xFCA5A5)
+}
+
+test "banners dismiss, act, and hide empty messages" {
+    let t = in_light()
+    assert t.text("page/dismissable/body/message") == "Free up space soon."
+    assert !t.has("page/action/body/message")
+    assert !t.has("page/plain/action")
+    assert !t.has("page/plain/dismiss")
+    t.tap("page/dismissable/dismiss/button")
+    assert !t.has("page/dismissable")
+    assert t.has("page/action")
+    t.tap("page/action/action/button")
+    assert t.app.state.taps == 10
+}
+
+test "progress clamps below 0, above 1 and at the ends" {
+    assert clamp01(-3.0) == 0.0
+    assert clamp01(0.0) == 0.0
+    assert clamp01(0.25) == 0.25
+    assert clamp01(1.0) == 1.0
+    assert clamp01(7.5) == 1.0
+    let t = in_light()
+    assert t.prop("page/progress/fill", "width") == "40.0%"
+    t.app.state.progress = 0.0
+    t.tap("page/buttons/primary")
+    assert !t.has("page/progress/fill")
+    t.app.state.progress = -2.0
+    t.tap("page/buttons/primary")
+    assert !t.has("page/progress/fill")
+    t.app.state.progress = 3.0
+    t.tap("page/buttons/primary")
+    assert t.prop("page/progress/fill", "width") == "100.0%"
+}
+
+test "buttons send taps, disabled ones do not" {
+    let t = in_dark()
+    t.tap("page/buttons/primary")
+    t.tap("page/buttons/secondary")
+    t.tap("page/buttons/ghost")
+    t.tap("page/buttons/destructive")
+    assert t.app.state.taps == 4
+    t.tap("page/buttons/disabled")
+    assert t.app.state.taps == 4
+    assert t.prop("page/buttons/primary", "backgroundColor") == argb(0x4F46E5)
+    assert t.prop("page/buttons/primary/label", "color") == argb(0xFFFFFF)
+    assert t.prop("page/buttons/disabled", "backgroundColor") == argb(0x26262A)
+    let l = in_light()
+    assert t.prop("page/buttons/destructive", "backgroundColor") == argb(0xDC2626)
+    assert t.prop("page/buttons/destructive/label", "color") == argb(0xFFFFFF)
+    assert t.prop("page/buttons/ghost/label", "color") == argb(0xA5B4FC)
+    assert l.prop("page/buttons/primary", "backgroundColor") == argb(0x4338CA)
+    assert l.prop("page/buttons/destructive", "backgroundColor") == argb(0xB91C1C)
+    assert l.prop("page/buttons/secondary", "borderColor") == argb(0xD3D0CB)
+}
+
+test "segmented control selects the tapped index" {
+    let t = in_light()
+    assert t.prop("page/segments/1", "backgroundColor") == argb(0xFFFFFF)
+    t.tap("page/segments/2")
+    assert t.app.state.segment == 2
+    assert t.prop("page/segments/2", "backgroundColor") == argb(0xFFFFFF)
+    assert t.prop("page/segments/1", "backgroundColor") == ""
+    t.tap("page/segments/0")
+    assert t.app.state.segment == 0
+}
+
+test "stepper stops at its limits" {
+    let t = in_light()
+    assert t.text("page/stepper/value") == "1"
+    t.tap("page/stepper/minus")
+    assert t.text("page/stepper/value") == "0"
+    t.tap("page/stepper/minus")
+    assert t.text("page/stepper/value") == "0"
+    assert t.prop("page/stepper/minus/label", "opacity") == "0.6"
+    for _ in 0..5 { t.tap("page/stepper/plus") }
+    assert t.text("page/stepper/value") == "3"
+    t.tap("page/stepper/minus")
+    assert t.text("page/stepper/value") == "2"
+}
+
+test "chip toggles its selected look" {
+    let t = in_light()
+    assert t.prop("page/chip", "backgroundColor") == argb(0xFFFFFF)
+    t.tap("page/chip")
+    assert t.app.state.chip
+    assert t.prop("page/chip", "backgroundColor") == argb(0x4338CA)
+    assert t.prop("page/chip/label", "color") == argb(0xFFFFFF)
+    t.tap("page/chip")
+    assert !t.app.state.chip
+}
+
+test "text fields take input and show errors" {
+    let t = in_light()
+    assert t.text("page/field/label") == "Name"
+    assert t.text("page/field/helper") == "Helper"
+    assert t.prop("page/field/input", "borderColor") == argb(0xD3D0CB)
+    t.type_text("page/field/input", "Ada")
+    assert t.app.state.text == "Ada"
+    assert t.prop("page/bad/input", "borderColor") == argb(0xB91C1C)
+    assert t.prop("page/bad/helper", "color") == argb(0xB91C1C)
+    assert !t.has("page/bad/label")
+    assert !t.has("page/bare/label")
+    assert !t.has("page/bare/helper")
+}
+
+test "list rows show trailing content and only tappable rows send" {
+    let t = in_dark()
+    assert !t.has("page/group/plain/value")
+    assert t.text("page/group/value/value") == "42"
+    assert t.text("page/group/value/text/subtitle") == "Subtitle"
+    assert t.text("page/group/chevron/chevron") == "›"
+    assert t.text("page/group/vc/value") == "On"
+    assert t.text("page/group/badge/badge/label") == "Pro"
+    t.tap("page/group/plain")
+    assert t.app.state.row == ""
+    t.tap("page/group/chevron")
+    assert t.app.state.row == "chevron"
+    t.tap("page/group/vc")
+    assert t.app.state.row == "both"
+    t.tap("page/group/badge")
+    assert t.app.state.row == "badge"
+    assert t.has("page/group/d1/line")
+}
+
+test "stat cards and avatars" {
+    let t = in_light()
+    assert t.text("page/stats/stat/value") == "$12.4k"
+    assert t.text("page/stats/stat/delta/label") == "+8.2%"
+    assert !t.has("page/stats/stat_plain/delta")
+    assert initials("ada  lovelace king") == "AL"
+    assert initials("grace") == "G"
+    assert initials("   ") == ""
+    assert initials("") == ""
+    assert initials("émile zola") == "ÉZ"
+    assert initials("jean-luc picard") == "JP"
+    assert t.text("page/avatars/two/initials") == "AL"
+    assert t.text("page/avatars/one/initials") == "G"
+    assert t.text("page/avatars/none/initials") == "?"
+    assert t.text("page/avatars/unicode/initials") == "ÉZ"
+}
+
+test "empty states show an optional action" {
+    let t = in_light()
+    assert t.text("page/empty/title") == "Nothing here"
+    assert t.text("page/empty/message") == "Add something."
+    assert !t.has("page/empty_plain/message")
+    assert !t.has("page/empty_plain/action")
+    t.tap("page/empty/action/button")
+    assert t.app.state.taps == 10
+}
+
+test "glass tokens are translucent in light and dark" {
+    let l = in_light()
+    assert l.prop("page/glass/card", "backgroundColor") == "#2499805183"
+    assert l.prop("page/glass/card", "borderColor") == "#3875536895"
+    assert l.prop("page/glass", "backgroundColor") == argb(0xCFCBFA)
+    assert l.prop("page/glass/bar", "backgroundColor") == "#3439329279"
+    let d = in_dark()
+    assert d.prop("page/glass/card", "backgroundColor") == "#2484607005"
+    assert d.prop("page/glass/card", "borderColor") == "#620756991"
+    assert d.prop("page/glass", "backgroundColor") == argb(0x34307A)
+    assert d.prop("page/glass/bar", "backgroundColor") == "#3256753700"
+}
+
+test "glass card, pills and bar draw their content" {
+    let t = in_light()
+    assert t.text("page/glass/card/top/who/names/title") == "Morning focus"
+    assert t.text("page/glass/card/top/who/names/subtitle") == "Frosted glass over a soft glow"
+    assert t.text("page/glass/card/top/who/avatar/initials") == "AL"
+    assert t.text("page/glass/card/top/badge/label") == "Live"
+    assert t.text("page/glass/card/pills/pin/label") == "Pin"
+    assert t.text("page/glass/card/pills/follow/label") == "Follow"
+    assert t.text("page/glass/bar/text/title") == "Up next"
+    assert t.text("page/glass/bar/text/detail") == "Design review · 14:00"
+    assert t.text("page/glass/bar/action/label") == "Pin"
+    assert t.has("page/glass/card/sheen")
+    assert t.has("page/glass/bar/sheen")
+}
+
+test "glass pills toggle and the bar action shares the pin state" {
+    let t = in_dark()
+    assert t.prop("page/glass/card/pills/pin", "backgroundColor") == "#2484607005"
+    assert t.prop("page/glass/card/pills/pin", "borderColor") == "#620756991"
+    t.tap("page/glass/card/pills/pin")
+    assert t.app.state.pinned
+    assert t.text("page/glass/card/pills/pin/label") == "Pinned"
+    assert t.prop("page/glass/card/pills/pin", "backgroundColor") == "#3256753700"
+    assert t.prop("page/glass/card/pills/pin", "borderColor") == argb(0xA5B4FC)
+    assert t.prop("page/glass/card/pills/pin/label", "color") == argb(0xA5B4FC)
+    assert t.text("page/glass/card/top/badge/label") == "Pinned"
+    assert t.text("page/glass/bar/action/label") == "Pinned"
+    t.tap("page/glass/bar/action")
+    assert !t.app.state.pinned
+    assert t.text("page/glass/card/pills/pin/label") == "Pin"
+    t.tap("page/glass/card/pills/follow")
+    assert t.app.state.followed
+    assert t.text("page/glass/card/pills/follow/label") == "Following"
+    assert !t.app.state.pinned
+    let l = in_light()
+    l.tap("page/glass/card/pills/follow")
+    assert l.prop("page/glass/card/pills/follow", "borderColor") == argb(0x4338CA)
+    assert l.prop("page/glass/card/pills/follow", "backgroundColor") == "#3439329279"
+}
+
+test "a glass bar without detail or action draws only its title" {
+    let t = in_light()
+    assert t.text("page/glass/bar_plain/text/title") == "Plain bar"
+    assert !t.has("page/glass/bar_plain/text/detail")
+    assert !t.has("page/glass/bar_plain/action")
+    assert t.has("page/glass/bar_plain/sheen")
+    assert t.prop("page/glass/bar_plain", "backgroundColor") == "#3439329279"
+}

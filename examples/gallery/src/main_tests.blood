@@ -1,0 +1,142 @@
+namespace app
+
+fn light() -> native.Test<State, Msg> { native.Test.open<State, Msg>(State {}, draw, on) }
+
+fn dark() -> native.Test<State, Msg> { native.Test.open_in<State, Msg>(State {}, native.Env { dark: true }, draw, on) }
+
+const PAGE: str = "page/content"
+
+test "the gallery draws every section in light mode" {
+    let t = light()
+    assert t.text("$PAGE/header/brand/titles/title") == "Gallery"
+    assert t.text("$PAGE/stats/taps/value") == "0"
+    assert t.has("$PAGE/notice")
+    assert t.text("$PAGE/buttons/primary/label") == "Primary · 0"
+    assert t.text("$PAGE/controls/period/0/label") == "Day"
+    assert t.has("$PAGE/fields/name/input")
+    assert t.text("$PAGE/settings/account/text/title") == "Account"
+    assert t.text("$PAGE/empty_card/empty/title") == "No results"
+    assert t.prop("page", "backgroundColor") == "#4294374899"
+}
+
+test "the phone's dark mode picks the dark tokens" {
+    let t = dark()
+    assert t.prop("page", "backgroundColor") == "#4279111184"
+    assert t.prop("$PAGE/stats/taps", "backgroundColor") == "#4279900701"
+}
+
+test "the theme switch overrides the phone" {
+    let t = light()
+    t.tap("$PAGE/header/theme/1")
+    assert t.prop("page", "backgroundColor") == "#4279111184"
+    t.tap("$PAGE/header/theme/0")
+    assert t.prop("page", "backgroundColor") == "#4294374899"
+}
+
+test "buttons count taps and the goal fills" {
+    let t = light()
+    t.tap("$PAGE/buttons/primary")
+    t.tap("$PAGE/buttons/pair/a/secondary")
+    t.tap("$PAGE/buttons/pair/b/ghost")
+    t.tap("$PAGE/buttons/small/small")
+    assert t.text("$PAGE/buttons/primary/label") == "Primary · 4"
+    assert t.text("$PAGE/goal/top/value") == "80%"
+    t.tap("$PAGE/buttons/primary")
+    t.tap("$PAGE/buttons/primary")
+    assert t.text("$PAGE/goal/top/value") == "100%"
+    assert t.prop("$PAGE/goal/bar/fill", "backgroundColor") == "#4279657780"
+}
+
+test "a disabled button sends nothing" {
+    let t = light()
+    t.tap("$PAGE/buttons/pair2/b/disabled")
+    assert t.text("$PAGE/buttons/primary/label") == "Primary · 0"
+    t.tap("$PAGE/fields/save")
+    assert !t.has("$PAGE/saved")
+}
+
+test "segments, stepper limits and chips" {
+    let t = light()
+    t.tap("$PAGE/controls/period/2")
+    assert t.app.state.segment == 2
+    t.tap("$PAGE/controls/guests/stepper/minus")
+    assert t.text("$PAGE/controls/guests/stepper/value") == "1"
+    t.tap("$PAGE/controls/guests/stepper/minus")
+    assert t.text("$PAGE/controls/guests/stepper/value") == "1"
+    for _ in 0..9 { t.tap("$PAGE/controls/guests/stepper/plus") }
+    assert t.text("$PAGE/controls/guests/stepper/value") == "8"
+    assert t.text("$PAGE/stats/guests/delta/label") == "Full"
+    t.tap("$PAGE/controls/filters/Code")
+    assert t.app.state.filters.len() == 2
+    t.tap("$PAGE/controls/filters/Design")
+    assert t.app.state.filters.len() == 1
+}
+
+test "the banner dismisses" {
+    let t = light()
+    t.tap("$PAGE/notice/dismiss/button")
+    assert !t.has("$PAGE/notice")
+}
+
+test "the form validates and saves" {
+    let t = light()
+    t.type_text("$PAGE/fields/name/input", "Ada")
+    t.type_text("$PAGE/fields/email/input", "ada")
+    assert t.text("$PAGE/fields/email/helper") == "Enter a valid email address."
+    t.tap("$PAGE/fields/save")
+    assert !t.has("$PAGE/saved")
+    t.type_text("$PAGE/fields/email/input", "ada@example.com")
+    assert !t.has("$PAGE/fields/email/helper")
+    t.tap("$PAGE/fields/save")
+    assert t.text("$PAGE/saved/body/title") == "Profile saved"
+}
+
+test "delete resets the gallery" {
+    let t = light()
+    t.tap("$PAGE/buttons/primary")
+    t.tap("$PAGE/notice/dismiss/button")
+    t.tap("$PAGE/buttons/pair2/a/destructive")
+    assert t.text("$PAGE/buttons/primary/label") == "Primary · 0"
+    assert t.has("$PAGE/notice")
+}
+
+test "rows and avatars show their content" {
+    let t = dark()
+    assert t.text("$PAGE/settings/account/value") == "Ada"
+    assert t.text("$PAGE/settings/plan/badge/label") == "Pro"
+    assert t.text("$PAGE/settings/storage/value") == "12.4 GB"
+    t.tap("$PAGE/settings/account")
+    assert t.text("$PAGE/avatars/a1/initials") == "AL"
+    assert t.text("$PAGE/avatars/a3/initials") == "?"
+    t.tap("$PAGE/empty_card/empty/action/button")
+}
+
+test "the glass section draws in light and dark" {
+    let t = light()
+    assert t.text("$PAGE/glass_title/title") == "GLASS"
+    assert t.text("$PAGE/glass/card/top/who/names/title") == "Morning focus"
+    assert t.prop("$PAGE/glass/card", "backgroundColor") == "#2499805183"
+    assert t.prop("$PAGE/glass", "backgroundColor") == "#4291808250"
+    let d = dark()
+    assert d.prop("$PAGE/glass/card", "backgroundColor") == "#2484607005"
+    assert d.prop("$PAGE/glass/card", "borderColor") == "#620756991"
+    assert d.prop("$PAGE/glass", "backgroundColor") == "#4281610362"
+}
+
+test "glass pills and the glass bar action toggle the pin" {
+    let t = dark()
+    t.tap("$PAGE/glass/card/pills/pin")
+    assert t.app.state.pinned
+    assert t.text("$PAGE/glass/card/pills/pin/label") == "Pinned"
+    assert t.text("$PAGE/glass/bar/action/label") == "Pinned"
+    assert t.text("$PAGE/glass/card/top/badge/label") == "Pinned"
+    t.tap("$PAGE/glass/card/pills/follow")
+    assert t.text("$PAGE/glass/card/pills/follow/label") == "Following"
+    t.tap("$PAGE/glass/bar/action")
+    assert !t.app.state.pinned
+    assert t.text("$PAGE/glass/card/pills/pin/label") == "Pin"
+    assert t.app.state.followed
+    t.tap("$PAGE/buttons/pair2/a/destructive")
+    assert !t.app.state.followed
+    assert t.text("$PAGE/glass/card/pills/follow/label") == "Follow"
+}

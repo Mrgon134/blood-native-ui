@@ -1,0 +1,42 @@
+namespace ui
+
+// Surfaces and layout: card, section_header, divider, inset_group.
+
+// A raised container with a hairline border. Put anything inside `body`.
+pub fn card<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, body: |mut native.View<Msg>| -> ()) {
+    v.col(key, native.Style { padding: S4, gap: S3, radius: R_LG, background: t.surface, border_width: 1.0, border_color: t.border }) { v =>
+        body(mut v)
+    }
+}
+
+// A small uppercase label above a group, with an optional trailing note
+// (a count, "See all"). Pass "" for no trailing note.
+pub fn section_header<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, title: str, trailing: str) {
+    v.row(key, native.Style { justify: .Between, align: .End, padding_x: S1, gap: S2 }) { v =>
+        v.lines("title", title.upper(), 1, native.Style { flex: 1.0, font_size: FOOTNOTE, line_height: 18.0, weight: .Semibold, letter_spacing: 0.6, color: t.text_muted })
+        if !trailing.is_empty() {
+            v.lines("trailing", trailing, 1, native.Style { font_size: FOOTNOTE, line_height: 18.0, color: t.text_muted })
+        }
+    }
+}
+
+// A hairline rule across the full width.
+pub fn divider<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme) {
+    v.space(key, native.Style { height: 1.0, background: t.border })
+}
+
+// A hairline rule that starts after a leading inset, like the separators
+// between rows in an iOS grouped list.
+pub fn inset_divider<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, inset: f32) {
+    v.row(key, native.Style { padding_left: inset, background: t.surface }) { v =>
+        v.space("line", native.Style { flex: 1.0, height: 1.0, background: t.border })
+    }
+}
+
+// An iOS-style grouped container: rows stacked edge to edge inside one
+// rounded surface. Draw `list_row`s and `inset_divider`s in `body`.
+pub fn inset_group<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, body: |mut native.View<Msg>| -> ()) {
+    v.col(key, native.Style { radius: R_MD, background: t.surface, border_width: 1.0, border_color: t.border, overflow: .Hidden }) { v =>
+        body(mut v)
+    }
+}

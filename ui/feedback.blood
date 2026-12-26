@@ -1,0 +1,83 @@
+namespace ui
+
+// Feedback and status: badge, banner, progress_bar, empty_state.
+
+// A small pill with a tinted background. Good for statuses and counts.
+pub fn badge<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, label: str, tone: Tone) {
+    let fg = t.tone(tone)
+    let bg = t.tone_soft(tone)
+    v.row(key, native.Style { align_self: .Start, height: 22.0, padding_x: S2, radius: R_PILL, background: bg }) { v =>
+        v.lines("label", label, 1, native.Style { font_size: CAPTION, line_height: 16.0, weight: .Semibold, color: fg })
+    }
+}
+
+// What sits at the right edge of a banner.
+@derive(Eq)
+pub enum BannerEnd<Msg> { Nothing, Action(str, Msg), Dismiss(Msg) }
+
+// An inline message with a tone stripe. It can end with a text action or a
+// dismiss button.
+pub fn banner<Msg: std.Storable + std.Clone>(mut v: native.View<Msg>, key: str, t: Theme, tone: Tone, title: str, message: str, end: BannerEnd<Msg>) {
+    let strong = t.tone(tone)
+    v.row(key, native.Style { align: .Stretch, radius: R_MD, background: t.tone_soft(tone), overflow: .Hidden }) { v =>
+        v.space("stripe", native.Style { width: 3.0, background: strong })
+        v.col("body", native.Style { flex: 1.0, padding_y: S3, padding_left: S3, padding_right: S2, gap: 2.0, justify: .Center }) { v =>
+            v.text("title", title, native.Style { font_size: CALLOUT, line_height: 20.0, weight: .Semibold, color: t.text })
+            if !message.is_empty() {
+                v.text("message", message, native.Style { font_size: FOOTNOTE, line_height: 18.0, color: t.text_secondary })
+            }
+        }
+        match end {
+            .Nothing => {}
+            .Action(label, msg) => {
+                v.col("action", native.Style { justify: .Center, padding_right: S2 }) { v =>
+                    v.button("button", label, msg.clone(), native.Style { min_height: 36.0, padding_x: S2, radius: R_SM, color: strong, font_size: FOOTNOTE, weight: .Semibold, press_opacity: 0.5 })
+                }
+            }
+            .Dismiss(msg) => {
+                v.col("dismiss", native.Style { justify: .Start, padding_top: 6.0, padding_right: 6.0 }) { v =>
+                    v.button("button", "×", msg.clone(), native.Style { width: 32.0, height: 32.0, radius: R_PILL, color: t.text_secondary, font_size: 20.0, press_opacity: 0.5 })
+                    v.label("Dismiss")
+                }
+            }
+        }
+    }
+}
+
+// Keeps a fraction inside 0.0 to 1.0. NaN becomes 0.0.
+pub fn clamp01(value: f32) -> f32 {
+    if value > 1.0 { 1.0 } else if value > 0.0 { value } else { 0.0 }
+}
+
+// A rounded track with a filled part. `value` is a fraction; anything
+// outside 0.0 to 1.0 is clamped.
+pub fn progress_bar<Msg: std.Storable>(mut v: native.View<Msg>, key: str, t: Theme, value: f32, tone: Tone) {
+    let part = clamp01(value)
+    v.row(key, native.Style { height: 6.0, radius: R_PILL, background: t.sunken, overflow: .Hidden }) { v =>
+        if part > 0.0 {
+            v.space("fill", native.Style { width_pct: part * 100.0, height: 6.0, radius: R_PILL, background: t.tone_solid(tone) })
+        }
+    }
+}
+
+// A centered placeholder for an empty list or search: a glyph in a soft
+// circle, a title, a short explanation and an optional button.
+pub fn empty_state<Msg: std.Storable + std.Clone>(mut v: native.View<Msg>, key: str, t: Theme, glyph: str, title: str, message: str, action: Option<(str, Msg)>) {
+    v.col(key, native.Style { align: .Center, padding_y: S8, padding_x: S6, gap: S2 }) { v =>
+        v.row("glyph", native.Style { width: 56.0, height: 56.0, radius: R_PILL, background: t.sunken, align: .Center, justify: .Center, margin_bottom: S1 }) { v =>
+            v.text("mark", glyph, native.Style { font_size: 24.0, color: t.text_secondary })
+        }
+        v.text("title", title, native.Style { font_size: HEADLINE, line_height: 22.0, weight: .Semibold, color: t.text, text_align: .Center })
+        if !message.is_empty() {
+            v.text("message", message, native.Style { font_size: CALLOUT, line_height: 20.0, color: t.text_secondary, text_align: .Center })
+        }
+        match action {
+            .Some((label, msg)) => {
+                v.col("action", native.Style { margin_top: S2 }) { v =>
+                    button<Msg>(mut v, "button", t, label, msg.clone(), .Secondary, .Small, false)
+                }
+            }
+            .None => {}
+        }
+    }
+}
